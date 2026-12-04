@@ -11,7 +11,7 @@
                 </div>
                 <div class="col-12">
                     <label class="form-label">From Email</label>
-                    <DxTextBox Value="SendGridFromEmail" ValueChanged="@((string? v) => SendGridFromEmailChanged.InvokeAsync(v))" Placeholder="e.g. noreply@yourdomain.com" />
+                    <DxTextBox Value="@SendGridFromEmail" ValueChanged="@((string? v) => SendGridFromEmailChanged.InvokeAsync(v))" Placeholder="e.g. noreply@yourdomain.com" />
                     <div class="form-text">Must match a verified Sender Identity in SendGrid.</div>
                 </div>
                 <div class="col-12">

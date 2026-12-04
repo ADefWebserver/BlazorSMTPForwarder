@@ -198,11 +198,13 @@
             var record = result.Answers.MxRecords().OrderBy(x => x.Preference).FirstOrDefault();
             if (record is null)
                 return new("No MX record", "warn", $"No MX record found for {domainName}.");
+            var found = record.Exchange.Value.TrimEnd('.');
             if (string.IsNullOrWhiteSpace(ServerName))
-                return new("Set server domain", "off", $"MX points to {record.Exchange}. Set the server domain to compare.");
-            if (string.Equals(record.Exchange, ServerName.Trim().TrimEnd('.') + ".", StringComparison.OrdinalIgnoreCase))
-                return new("MX OK", "ok", $"MX points to {record.Exchange}.");
-            return new("MX elsewhere", "warn", $"MX points to {record.Exchange}, expected {ServerName.Trim().TrimEnd('.')}.");
+                return new("Set server domain", "off", $"Mail goes to {found}. Set the server domain to compare.");
+            var server = ServerName.Trim().TrimEnd('.');
+            if (string.Equals(found, server, StringComparison.OrdinalIgnoreCase))
+                return new("MX OK", "ok", $"Mail is delivered to this server ({found}).");
+            return new("MX elsewhere", "warn", $"Mail goes to {found}, not to this server ({server}).");
         }
         catch (Exception ex)
         {
@@ -416,16 +418,27 @@
             var result = await lookup.QueryAsync(domain.DomainName, QueryType.MX);
             var record = result.Answers.MxRecords().OrderBy(x => x.Preference).FirstOrDefault();
 
-            if (record != null && string.Equals(record.Exchange, (ServerName + "."), StringComparison.OrdinalIgnoreCase))
+            // DNS names end in a dot (host.example.com.); drop it so messages don't read "example.com..".
+            var found = record?.Exchange.Value.TrimEnd('.');
+            var server = ServerName?.Trim().TrimEnd('.');
+            _dnsDialogTitle = "DNS Check";
+
+            if (found is null)
             {
-                _dnsDialogTitle = "DNS Check";
-                _dnsDialogMessage = $"MX record for {domain.DomainName} is correct ({record.Exchange}).";
+                _dnsDialogMessage = $"{domain.DomainName} has no MX record, so no mail is delivered for it. Add an MX record pointing to {(string.IsNullOrWhiteSpace(server) ? "this server" : server)}.";
+            }
+            else if (string.IsNullOrWhiteSpace(server))
+            {
+                _dnsDialogMessage = $"Mail for {domain.DomainName} goes to {found}. Set the server domain on the General tab to check it against this server.";
+            }
+            else if (string.Equals(found, server, StringComparison.OrdinalIgnoreCase))
+            {
+                _dnsDialogMessage = $"Mail for {domain.DomainName} is delivered to this server ({found}).";
             }
             else
             {
-                var expected = string.IsNullOrWhiteSpace(ServerName) ? "[Local Domain not set]" : (ServerName + ".");
-                _dnsDialogTitle = "DNS Check";
-                _dnsDialogMessage = $"MX record for {domain.DomainName} is incorrect. Found: {record?.Exchange ?? "None"}. Expected: {expected}";
+                _dnsDialogMessage = $"Mail for {domain.DomainName} goes to {found}, not to this server ({server}). " +
+                                    $"This server won't receive its mail unless the MX record is changed to {server}.";
             }
             _dnsDialogOpen = true;
         }

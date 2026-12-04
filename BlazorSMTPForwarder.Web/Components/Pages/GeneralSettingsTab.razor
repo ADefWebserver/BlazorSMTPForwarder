@@ -24,7 +24,7 @@
             <div class="card-body d-flex flex-column gap-3">
                 <div>
                     <label class="form-label">Server domain</label>
-                    <DxTextBox Value="ServerName" ValueChanged="@((string? v) => ServerNameChanged.InvokeAsync(v))" />
+                    <DxTextBox Value="@ServerName" ValueChanged="@((string? v) => ServerNameChanged.InvokeAsync(v))" />
                 </div>
                 <div class="setting-row">
                     <div class="setting-text">
@@ -44,7 +44,7 @@
             </div>
             <div class="card-body">
                 <label class="form-label" for="appPassword">App access password</label>
-                <DxPassword Value="AppPassword" ValueChanged="@((string? v) => AppPasswordChanged.InvokeAsync(v))" />
+                <DxPassword Value="@AppPassword" ValueChanged="@((string? v) => AppPasswordChanged.InvokeAsync(v))" />
                 <div class="form-text mt-2">Leave blank for open access. Stored in appsettings.json.</div>
             </div>
         </section>
