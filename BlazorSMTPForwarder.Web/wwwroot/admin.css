@@ -1,39 +1,574 @@
+/* ============================================================
+   Light theme — design tokens
+   Loaded after the BlazorDX stylesheets so these overrides win.
+   ============================================================ */
 :root {
+    --app-bg: #f6f7f9;
+    --app-surface: #ffffff;
+    --app-surface-alt: #f8fafc;
+    --app-border: #e5e7eb;
+    --app-border-soft: #f1f5f9;
+    --app-input-border: #cbd5e1;
+    --app-text: #0f172a;
+    --app-text-2: #334155;
+    --app-muted: #64748b;
+    --app-accent: #2f5bea;
+    --app-accent-hover: #1e40af;
+    --app-accent-soft: #eef2ff;
+    --app-accent-ink: #1e3a8a;
+    --app-accent-ring: rgba(47, 91, 234, 0.25);
+    --app-danger: #b91c1c;
+    --app-danger-border: #fecaca;
+    --app-danger-soft: #fef2f2;
+    --app-success: #166534;
+    --app-success-soft: #dcfce7;
+    --app-radius: 12px;
+    --app-radius-sm: 8px;
+
+    /* BlazorDX tokens */
+    --dx-accent: var(--app-accent);
+    --dx-accent-contrast: #ffffff;
+    --dx-surface: var(--app-surface);
+    --dx-surface-alt: var(--app-surface-alt);
+    --dx-border: var(--app-border);
+    --dx-text: var(--app-text);
+    --dx-text-muted: var(--app-muted);
+    --dx-radius: var(--app-radius-sm);
+    --dx-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+
+    /* Bootstrap tokens */
+    --bs-body-bg: var(--app-bg);
+    --bs-body-color: var(--app-text);
+    --bs-border-color: var(--app-border);
+    --bs-secondary-color: var(--app-muted);
+
     --admin-space-1: 4px;
     --admin-space-2: 8px;
     --admin-space-3: 12px;
     --admin-space-4: 16px;
     --admin-space-5: 24px;
     --admin-space-6: 32px;
-    --admin-card-radius: 8px;
-    --admin-card-border: 1px solid #e2e5e9;
-    --admin-card-shadow: 0 1px 2px rgba(16, 24, 40, .06);
+}
+
+/* ============================================================
+   Page scaffolding
+   ============================================================ */
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.page-header h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--app-text);
+}
+
+.page-header .page-subtitle {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.8125rem;
+    color: var(--app-muted);
 }
 
 .admin-page {
-    padding: var(--admin-space-5);
+    padding: 0;
 }
 
 .admin-page > h1 {
     margin-bottom: var(--admin-space-5);
 }
 
+/* ============================================================
+   Cards (custom + Bootstrap)
+   ============================================================ */
+.admin-card,
+.card {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    box-shadow: none !important;
+}
+
 .admin-card {
-    background: #fff;
-    border: var(--admin-card-border);
-    border-radius: var(--admin-card-radius);
-    box-shadow: var(--admin-card-shadow);
-    padding: var(--admin-space-5);
-    margin-bottom: var(--admin-space-5);
+    padding: 20px 22px;
+    margin-bottom: 16px;
 }
 
-.admin-card h2,
-.admin-card h3,
-.admin-card h4,
+.admin-card .card-body {
+    padding: 0;
+}
+
+.card-body {
+    padding: 20px 22px;
+}
+
+.card-header {
+    background: var(--app-surface);
+    border-bottom: 1px solid var(--app-border-soft);
+    padding: 16px 22px;
+    border-radius: var(--app-radius) var(--app-radius) 0 0 !important;
+}
+
+.card-header h5,
 .admin-card h5 {
-    margin-top: 0;
+    font-size: 1rem;
+    font-weight: 600;
 }
 
+.settings-card-head {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--app-border-soft);
+}
+
+.settings-card-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.settings-card-head p {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+    color: var(--app-muted);
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--app-surface-alt);
+    border: 1px solid #eef2f6;
+    border-radius: 10px;
+}
+
+.setting-row .setting-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.setting-row .setting-title {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.setting-row .setting-help {
+    font-size: 0.8125rem;
+    color: var(--app-muted);
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+/* ============================================================
+   Forms
+   ============================================================ */
+.form-label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--app-text-2);
+    margin-bottom: 6px;
+}
+
+.form-text {
+    font-size: 0.75rem;
+    color: var(--app-muted);
+}
+
+.form-control,
+.form-select,
+.dx-input {
+    border: 1px solid var(--app-input-border);
+    border-radius: var(--app-radius-sm);
+    min-height: 40px;
+    font-size: 0.875rem;
+    color: var(--app-text);
+    background-color: var(--app-surface);
+}
+
+.form-control:focus,
+.form-select:focus,
+.dx-input:focus {
+    border-color: var(--app-accent);
+    box-shadow: 0 0 0 3px var(--app-accent-ring);
+    outline: none;
+}
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+.dx-btn {
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: var(--app-radius-sm);
+    font-weight: 600;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.dx-btn-secondary {
+    background: var(--app-surface);
+    color: var(--app-text-2);
+    border-color: #e2e8f0;
+    font-weight: 500;
+}
+
+.dx-btn-secondary:hover:not(:disabled) {
+    background: var(--app-surface-alt);
+    border-color: var(--app-input-border);
+}
+
+/* Destructive actions are outlined so they don't compete with the primary action */
+.dx-btn-danger {
+    background: var(--app-surface);
+    color: var(--app-danger);
+    border-color: var(--app-danger-border);
+    font-weight: 500;
+}
+
+.dx-btn-danger:hover:not(:disabled) {
+    background: var(--app-danger-soft);
+    border-color: #fca5a5;
+    color: var(--app-danger);
+}
+
+.dx-btn:disabled {
+    opacity: .5;
+}
+
+/* ============================================================
+   Tabs
+   ============================================================ */
+.dx-tablist {
+    gap: 4px;
+    border-bottom: 1px solid var(--app-border);
+    margin-bottom: 8px;
+    overflow-x: auto;
+}
+
+.dx-tab {
+    padding: 12px 14px;
+    color: var(--app-muted);
+    font-weight: 500;
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.dx-tab:hover:not(.dx-tab-disabled) {
+    color: var(--app-text);
+}
+
+.dx-tab-selected {
+    color: var(--app-text);
+    border-bottom-color: var(--app-accent);
+    font-weight: 600;
+}
+
+.dx-tabpanel {
+    padding: 16px 0;
+}
+
+/* ============================================================
+   Tables & badges
+   ============================================================ */
+.table {
+    --bs-table-bg: transparent;
+    font-size: 0.875rem;
+}
+
+.table > thead th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--app-muted);
+    border-bottom-color: var(--app-border);
+}
+
+.app-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.app-badge.accent {
+    background: var(--app-accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* ============================================================
+   Inbox
+   ============================================================ */
+.mail-shell {
+    display: flex;
+    gap: 20px;
+    height: calc(100vh - 64px - 48px - 76px);
+    min-height: 480px;
+}
+
+.mail-list-panel,
+.mail-reader {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.mail-list-panel {
+    flex: 0 0 380px;
+    max-width: 40%;
+    overflow: hidden;
+}
+
+.mail-reader {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.mail-panel-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--app-border-soft);
+}
+
+.mail-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.mail-toolbar .unread-count {
+    font-size: 0.8125rem;
+    color: var(--app-muted);
+    margin-right: auto;
+    white-space: nowrap;
+}
+
+.mail-list-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.mail-list-body .dx-grid {
+    border: 0;
+    border-radius: 0;
+    --dx-grid-row-alt-bg: var(--app-surface);
+}
+
+/* Data grids everywhere: calmer header, accent bar on the selected row */
+.dx-grid {
+    --dx-grid-header-fg: var(--app-muted);
+    border-radius: 10px;
+    font-size: 0.875rem;
+}
+
+.dx-grid-row-selected {
+    background: var(--app-accent-soft);
+    box-shadow: inset 3px 0 0 var(--app-accent);
+}
+
+.mail-empty {
+    color: var(--app-muted);
+    text-align: center;
+    padding: 48px 24px;
+    font-size: 0.9375rem;
+}
+
+.mail-empty svg {
+    display: block;
+    margin: 0 auto 12px;
+    color: #cbd5e1;
+}
+
+.mail-reader-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid var(--app-border-soft);
+}
+
+.mail-reader-head .mail-title {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.mail-reader-head h2 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.mail-meta {
+    font-size: 0.8125rem;
+    color: #475569;
+}
+
+.mail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mail-reader-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.mail-sender {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 24px;
+}
+
+.avatar {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 999px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 0.875rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+}
+
+.mail-sender .sender-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.mail-sender .sender-sub {
+    font-size: 0.8125rem;
+    color: var(--app-muted);
+}
+
+.attachment-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 24px 8px;
+}
+
+.attachment-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 10px;
+    border: 1px solid var(--app-border);
+    border-radius: 10px;
+    max-width: 340px;
+}
+
+.attachment-chip .file-icon {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 8px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+}
+
+.attachment-chip .file-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.attachment-chip .file-name {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.attachment-chip .file-size {
+    font-size: 0.75rem;
+    color: var(--app-muted);
+}
+
+.mail-body {
+    padding: 12px 24px 28px;
+}
+
+.mail-body iframe {
+    width: 100%;
+    height: 560px;
+    border: 1px solid var(--app-border);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.mail-body pre {
+    white-space: pre-wrap;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    color: #1e293b;
+    margin: 0;
+    max-width: 760px;
+}
+
+@media (max-width: 900px) {
+    .mail-shell {
+        flex-direction: column;
+        height: auto;
+    }
+
+    .mail-list-panel {
+        flex: none;
+        max-width: none;
+        max-height: 420px;
+    }
+
+    .mail-reader {
+        min-height: 480px;
+    }
+}
+
+/* ============================================================
+   Data grid resizing (existing behaviour)
+   ============================================================ */
 .dx-grid-resizable {
     position: relative;
 }
@@ -53,4 +588,356 @@
 .dx-grid-resizing * {
     user-select: none;
     cursor: col-resize !important;
+}
+
+
+/* ============================================================
+   Inbox: search, icon buttons, message list
+   ============================================================ */
+.search-box {
+    flex: 1 1 260px;
+    max-width: 420px;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--app-radius-sm);
+    background: var(--app-surface);
+    color: var(--app-muted);
+    cursor: text;
+}
+
+.search-box:focus-within {
+    border-color: var(--app-accent);
+    box-shadow: 0 0 0 3px var(--app-accent-ring);
+}
+
+.search-box input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 0.875rem;
+    color: var(--app-text);
+}
+
+.icon-btn {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--app-radius-sm);
+    background: var(--app-surface);
+    color: #475569;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+
+.icon-btn:hover:not(:disabled) {
+    background: var(--app-surface-alt);
+    border-color: var(--app-input-border);
+    color: var(--app-text);
+}
+
+.icon-btn.danger {
+    color: var(--app-danger);
+    border-color: var(--app-danger-border);
+}
+
+.icon-btn.danger:hover:not(:disabled) {
+    background: var(--app-danger-soft);
+    color: var(--app-danger);
+}
+
+.icon-btn:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.icon-btn:focus-visible,
+.mail-item-open:focus-visible,
+.mailbox-link:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+}
+
+.mail-check {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    margin: 0;
+    accent-color: var(--app-accent);
+    cursor: pointer;
+}
+
+.mail-panel-head .mail-toolbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+}
+
+.mail-panel-head .mail-toolbar .mail-check {
+    margin: 0 8px 0 4px;
+}
+
+.mail-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mail-item {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 0 0 0 18px;
+    border-bottom: 1px solid var(--app-border-soft);
+    background: var(--app-surface);
+}
+
+.mail-item > .mail-check {
+    margin-top: 24px;
+}
+
+.mail-item:hover {
+    background: var(--app-surface-alt);
+}
+
+.mail-item.checked {
+    background: #f5f7ff;
+}
+
+.mail-item.open {
+    background: var(--app-accent-soft);
+    box-shadow: inset 3px 0 0 var(--app-accent);
+}
+
+.mail-item-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 12px;
+    padding: 14px 14px 14px 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.avatar.sm {
+    width: 36px;
+    height: 36px;
+    font-size: 0.8125rem;
+}
+
+.mail-item-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.mail-item-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.mail-item-from,
+.mail-item-subject,
+.mail-item-to {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mail-item-from {
+    font-size: 0.875rem;
+    color: var(--app-text);
+}
+
+.mail-item-time {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--app-muted);
+    white-space: nowrap;
+}
+
+.mail-item-subject {
+    font-size: 0.8125rem;
+    color: #1e293b;
+}
+
+.mail-item-subject .clip {
+    vertical-align: -2px;
+    margin-right: 4px;
+    color: var(--app-muted);
+}
+
+.mail-item-to {
+    font-size: 0.75rem;
+    color: var(--app-muted);
+}
+
+.mail-item.unread .mail-item-from,
+.mail-item.unread .mail-item-subject {
+    font-weight: 600;
+}
+
+.mail-item.unread::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 27px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--app-accent);
+}
+
+/* ============================================================
+   Settings: status panel beside the tabs
+   ============================================================ */
+.settings-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.settings-main {
+    flex: 999 1 520px;
+    min-width: 0;
+}
+
+.settings-aside {
+    flex: 1 1 260px;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 60px; /* line up with the first card under the tab strip */
+}
+
+.status-card {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.status-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.status-card-head h2 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.status-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.status-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.8125rem;
+    color: var(--app-text-2);
+}
+
+.status-list li > span:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.status-domain {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.status-pill {
+    flex: none;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.status-pill.ok {
+    background: var(--app-success-soft);
+    color: var(--app-success);
+}
+
+.status-pill.warn {
+    background: #ffedd5;
+    color: #9a3412;
+}
+
+.status-pill.off {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.status-empty {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--app-muted);
+}
+
+.link-btn {
+    align-self: flex-start;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--app-accent);
+    cursor: pointer;
+}
+
+.link-btn:hover:not(:disabled) {
+    color: var(--app-accent-hover);
+    text-decoration: underline;
+}
+
+.link-btn:disabled {
+    color: var(--app-muted);
+    cursor: default;
+}
+
+.link-btn:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+@media (max-width: 900px) {
+    .settings-aside {
+        max-width: none;
+        padding-top: 0;
+    }
 }

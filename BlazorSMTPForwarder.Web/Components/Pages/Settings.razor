@@ -14,10 +14,82 @@
 @inject ToastService ToastService
 @inject BlazorSMTPForwarder.Web.Services.LogService LogService
 
+<PageTitle>Settings</PageTitle>
+
 <div class="admin-page">
-    <h1 class="h3 mb-0">Settings</h1>
-    <br />
-    <DxTabs Items="_tabs" @bind-SelectedIndex="_selectedTab" />
+    <div class="page-header">
+        <div>
+            <h1>Settings</h1>
+            <span class="page-subtitle">Server, domains, spam protection and delivery</span>
+        </div>
+    </div>
+    <div class="settings-layout">
+        <div class="settings-main">
+            <DxTabs Items="_tabs" @bind-SelectedIndex="_selectedTab" />
+        </div>
+
+        @if (_selectedTab == 0 && !IsLoading)
+        {
+            <aside class="settings-aside" aria-label="Status">
+                <section class="card status-card">
+                    <div class="status-card-head">
+                        <h2>Protection</h2>
+                        <button type="button" class="link-btn" @onclick="() => _selectedTab = 2">Manage</button>
+                    </div>
+                    <ul class="status-list">
+                        <li>
+                            <span>Spamhaus filtering</span>
+                            @if (EnableSpamFiltering && string.IsNullOrWhiteSpace(SpamhausKey))
+                            {
+                                <span class="status-pill warn">Needs key</span>
+                            }
+                            else
+                            {
+                                <span class="status-pill @(EnableSpamFiltering ? "ok" : "off")">@(EnableSpamFiltering ? "On" : "Off")</span>
+                            }
+                        </li>
+                        <li><span>SPF check</span><span class="status-pill @(EnableSpfCheck ? "ok" : "off")">@(EnableSpfCheck ? "On" : "Off")</span></li>
+                        <li><span>DKIM check</span><span class="status-pill @(EnableDkimCheck ? "ok" : "off")">@(EnableDkimCheck ? "On" : "Off")</span></li>
+                        <li><span>DMARC check</span><span class="status-pill @(EnableDmarcCheck ? "ok" : "off")">@(EnableDmarcCheck ? "On" : "Off")</span></li>
+                    </ul>
+                </section>
+
+                <section class="card status-card">
+                    <div class="status-card-head">
+                        <h2>Domains</h2>
+                        <button type="button" class="link-btn" @onclick="() => _selectedTab = 1">Manage</button>
+                    </div>
+                    @if (Domains.Count(d => !string.IsNullOrWhiteSpace(d.DomainName)) == 0)
+                    {
+                        <p class="status-empty">No domains yet. Add one so the server accepts its mail.</p>
+                    }
+                    else
+                    {
+                        <ul class="status-list">
+                            @foreach (var domain in Domains.Where(d => !string.IsNullOrWhiteSpace(d.DomainName)))
+                            {
+                                var mx = _mxStatus.TryGetValue(domain.DomainName.Trim(), out var st) ? st : null;
+                                <li title="@mx?.Detail">
+                                    <span class="status-domain">@domain.DomainName</span>
+                                    @if (mx is null)
+                                    {
+                                        <span class="status-pill off">Checking…</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill @mx.Kind">@mx.Label</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        <button type="button" class="link-btn" disabled="@_mxChecking" @onclick="RefreshMxStatusAsync">
+                            @(_mxChecking ? "Checking MX records…" : "Re-check MX records")
+                        </button>
+                    }
+                </section>
+            </aside>
+        }
+    </div>
 </div>
 
 <!-- DNS Check result dialog -->
@@ -90,9 +162,58 @@
                  RefreshClicked="@LoadServerLogsAsync" PreviousClicked="@PreviousServerLogsAsync" NextClicked="@NextServerLogsAsync" />)
     };
 
+    // MX status per domain for the status panel; Kind is the pill style: ok, warn or off.
+    sealed record MxStatus(string Label, string Kind, string Detail);
+    readonly Dictionary<string, MxStatus> _mxStatus = new(StringComparer.OrdinalIgnoreCase);
+    bool _mxChecking;
+
+    async Task RefreshMxStatusAsync()
+    {
+        if (_mxChecking) return;
+        _mxChecking = true;
+        _mxStatus.Clear();
+        StateHasChanged();
+        try
+        {
+            var names = Domains.Select(d => d.DomainName?.Trim() ?? "")
+                .Where(n => n.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var results = await Task.WhenAll(names.Select(async n => (Name: n, Status: await GetMxStatusAsync(n))));
+            foreach (var (name, status) in results) _mxStatus[name] = status;
+        }
+        finally
+        {
+            _mxChecking = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    async Task<MxStatus> GetMxStatusAsync(string domainName)
+    {
+        try
+        {
+            var lookup = new LookupClient(new LookupClientOptions { Timeout = TimeSpan.FromSeconds(5), Retries = 1 });
+            var result = await lookup.QueryAsync(domainName, QueryType.MX);
+            var record = result.Answers.MxRecords().OrderBy(x => x.Preference).FirstOrDefault();
+            if (record is null)
+                return new("No MX record", "warn", $"No MX record found for {domainName}.");
+            if (string.IsNullOrWhiteSpace(ServerName))
+                return new("Set server domain", "off", $"MX points to {record.Exchange}. Set the server domain to compare.");
+            if (string.Equals(record.Exchange, ServerName.Trim().TrimEnd('.') + ".", StringComparison.OrdinalIgnoreCase))
+                return new("MX OK", "ok", $"MX points to {record.Exchange}.");
+            return new("MX elsewhere", "warn", $"MX points to {record.Exchange}, expected {ServerName.Trim().TrimEnd('.')}.");
+        }
+        catch (Exception ex)
+        {
+            return new("Check failed", "off", $"DNS check failed: {ex.Message}");
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         await LoadAsync();
+        _ = RefreshMxStatusAsync();
         _ = LoadSpamLogsAsync();
         _ = LoadServerLogsAsync();
     }
@@ -218,6 +339,7 @@
 
             Saved = true;
             ToastService.Show("Settings saved.", "success");
+            _ = RefreshMxStatusAsync();
         }
         catch (Exception ex)
         {

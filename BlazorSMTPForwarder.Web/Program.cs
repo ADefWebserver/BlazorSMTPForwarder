@@ -20,6 +20,8 @@ builder.AddAzureBlobServiceClient("emailblobs");
 builder.Services.AddScoped<BlobEmailService>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<LogService>();
+builder.Services.AddScoped<ServiceStatusService>();
+builder.Services.AddScoped<InboxState>();
 builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthenticationStateProvider>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

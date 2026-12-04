@@ -2,47 +2,59 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    min-height: 100vh;
+    background: var(--app-bg, #f6f7f9);
 }
 
 main {
     flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .sidebar {
-    background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
+    background: var(--app-surface, #ffffff);
+    border-bottom: 1px solid var(--app-border, #e5e7eb);
 }
 
 .top-row {
-    background-color: #f7f7f7;
-    border-bottom: 1px solid #d6d5d5;
+    background-color: var(--app-surface, #ffffff);
+    border-bottom: 1px solid var(--app-border, #e5e7eb);
     justify-content: flex-end;
-    height: 3.5rem;
+    height: 64px;
     display: flex;
     align-items: center;
+    padding: 0 28px;
 }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
+    .top-row ::deep a {
         white-space: nowrap;
-        margin-left: 1.5rem;
+        font-size: 0.875rem;
+        font-weight: 500;
         text-decoration: none;
+        color: var(--app-text-2, #334155);
+        padding: 8px 12px;
+        border-radius: 8px;
     }
 
-    .top-row ::deep a:hover, .top-row ::deep .btn-link:hover {
-        text-decoration: underline;
+    .top-row ::deep a:hover {
+        background: var(--app-surface-alt, #f8fafc);
+        color: var(--app-accent, #2f5bea);
     }
 
-    .top-row ::deep a:first-child {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
+.content {
+    flex: 1;
+    padding: 24px 28px;
+}
 
 @media (max-width: 640.98px) {
     .top-row {
-        justify-content: space-between;
+        display: none;
     }
 
-    .top-row ::deep a, .top-row ::deep .btn-link {
-        margin-left: 0;
+    .content {
+        padding: 16px;
     }
 }
 
@@ -52,10 +64,13 @@ main {
     }
 
     .sidebar {
-        width: 250px;
+        width: 248px;
+        flex: none;
         height: 100vh;
         position: sticky;
         top: 0;
+        border-bottom: 0;
+        border-right: 1px solid var(--app-border, #e5e7eb);
     }
 
     .top-row {
@@ -63,23 +78,13 @@ main {
         top: 0;
         z-index: 1;
     }
-
-    .top-row.auth ::deep a:first-child {
-        flex: 1;
-        text-align: right;
-        width: 0;
-    }
-
-    .top-row, article {
-        padding-left: 2rem !important;
-        padding-right: 1.5rem !important;
-    }
 }
 
 #blazor-error-ui {
-    background: lightyellow;
+    background: #fffbeb;
+    color: #78350f;
     bottom: 0;
-    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.12);
     display: none;
     left: 0;
     padding: 0.6rem 1.25rem 0.7rem 1.25rem;

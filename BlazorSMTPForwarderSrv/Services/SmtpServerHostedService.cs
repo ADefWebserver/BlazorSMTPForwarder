@@ -332,8 +332,18 @@ public class SmtpServerHostedService : IHostedService, IDisposable
             }
         }
 
+        // The server is listening while we wait here, so report that the service is up.
+        var startedAt = DateTimeOffset.UtcNow;
+        var lastHeartbeat = DateTimeOffset.MinValue;
+
         while (!stoppingToken.IsCancellationRequested)
         {
+            if (DateTimeOffset.UtcNow - lastHeartbeat >= HeartbeatInterval)
+            {
+                await WriteHeartbeatAsync(table, startedAt, stoppingToken);
+                lastHeartbeat = DateTimeOffset.UtcNow;
+            }
+
             await Task.Delay(5000, stoppingToken);
 
             try 
@@ -353,6 +363,26 @@ public class SmtpServerHostedService : IHostedService, IDisposable
             {
                 _logger.LogWarning(ex, "Failed to check for restart signal");
             }
+        }
+    }
+
+    // How often the running server records a heartbeat that the admin site reads to show service status.
+    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
+
+    private async Task WriteHeartbeatAsync(TableClient table, DateTimeOffset startedAt, CancellationToken stoppingToken)
+    {
+        try
+        {
+            var status = new TableEntity("SmtpServer", "Status")
+            {
+                { "LastHeartbeat", DateTimeOffset.UtcNow },
+                { "StartedAt", startedAt }
+            };
+            await table.UpsertEntityAsync(status, TableUpdateMode.Replace, stoppingToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to write SMTP service heartbeat");
         }
     }
 

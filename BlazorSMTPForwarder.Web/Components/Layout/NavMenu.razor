@@ -1,23 +1,165 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">BlazorSMTPForwarder</a>
-    </div>
+﻿@implements IDisposable
+@using BlazorSMTPForwarder.Web.Services
+@inject InboxState Inbox
+@inject ServiceStatusService StatusService
+@inject NavigationManager Navigation
+
+<div class="brand-row">
+    <a class="brand" href="">
+        <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg>
+        </span>
+        <span class="brand-text">
+            <span class="brand-name">SMTP Forwarder</span>
+            <span class="brand-sub">Mail server admin</span>
+        </span>
+    </a>
 </div>
 
 <input type="checkbox" title="Navigation menu" class="navbar-toggler" />
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-envelope-fill" aria-hidden="true"></span> Inbox
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="settings">
-                <span class="bi bi-gear-fill" aria-hidden="true"></span> Settings
-            </NavLink>
-        </div>
+    <nav class="nav-list" aria-label="Main">
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+            Inbox
+            @if (Inbox.TotalUnread > 0)
+            {
+                <span class="nav-count" aria-label="@Inbox.TotalUnread unread">@Inbox.TotalUnread</span>
+            }
+        </NavLink>
+        <NavLink class="nav-link" href="settings">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg>
+            Settings
+        </NavLink>
     </nav>
+
+    @if (Inbox.Mailboxes.Count > 0)
+    {
+        <div class="mailbox-section">
+            <h2 class="mailbox-heading" id="mailboxes-heading">Mailboxes</h2>
+            <ul class="mailbox-list" aria-labelledby="mailboxes-heading">
+                <li>
+                    <button type="button" class="mailbox-link @(IsSelected(InboxState.AllMailboxes) ? "active" : "")"
+                            aria-current="@(IsSelected(InboxState.AllMailboxes) ? "true" : null)"
+                            @onclick="() => OpenMailbox(InboxState.AllMailboxes)">
+                        <span class="mailbox-dot all" aria-hidden="true"></span>
+                        <span class="mailbox-name">All mailboxes</span>
+                        <span class="mailbox-count">@Inbox.TotalCount</span>
+                    </button>
+                </li>
+                @foreach (var box in Inbox.Mailboxes)
+                {
+                    <li @key="box.Folder">
+                        <button type="button" class="mailbox-link @(IsSelected(box.Folder) ? "active" : "")"
+                                aria-current="@(IsSelected(box.Folder) ? "true" : null)"
+                                title="@box.Label" @onclick="() => OpenMailbox(box.Folder)">
+                            <span class="mailbox-dot" aria-hidden="true"></span>
+                            <span class="mailbox-name">@box.Label</span>
+                            @if (box.Unread > 0)
+                            {
+                                <span class="mailbox-count unread" aria-label="@box.Unread unread">@box.Unread</span>
+                            }
+                            else
+                            {
+                                <span class="mailbox-count">@box.Total</span>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="service-status @StatusClass" role="status" title="@StatusTitle">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>@StatusText</span>
+    </div>
 </div>
+
+@code {
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
+
+    private SmtpServiceStatus? _status;
+    private CancellationTokenSource? _cts;
+
+    private bool OnInbox => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Length == 0;
+
+    private bool IsSelected(string mailbox) =>
+        OnInbox && string.Equals(Inbox.SelectedMailbox, mailbox, StringComparison.OrdinalIgnoreCase);
+
+    private string StatusClass => _status?.State switch
+    {
+        SmtpServiceState.Running => "running",
+        SmtpServiceState.NotResponding => "down",
+        _ => "unknown"
+    };
+
+    private string StatusText => _status?.State switch
+    {
+        SmtpServiceState.Running => "SMTP service running",
+        SmtpServiceState.NotResponding => "SMTP service not responding",
+        null => "Checking SMTP service…",
+        _ => "SMTP service status unknown"
+    };
+
+    private string StatusTitle => _status?.LastHeartbeat is { } beat
+        ? $"Last heard from {beat.ToLocalTime():MMM d, h:mm:ss tt}"
+        : "The SMTP service has not reported in yet.";
+
+    protected override void OnInitialized()
+    {
+        Inbox.Changed += OnInboxChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        _cts = new CancellationTokenSource();
+        _ = RefreshLoopAsync(_cts.Token);
+    }
+
+    private async Task RefreshLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(RefreshInterval);
+        try
+        {
+            do
+            {
+                _status = await StatusService.GetStatusAsync(ct);
+                try
+                {
+                    // Keeps the unread counts and mailbox list current on every page.
+                    await Inbox.RefreshAsync(ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Storage hiccup: keep the last counts and try again on the next tick.
+                }
+                await InvokeAsync(StateHasChanged);
+            }
+            while (await timer.WaitForNextTickAsync(ct));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void OpenMailbox(string mailbox)
+    {
+        Inbox.SelectMailbox(mailbox);
+        if (!OnInbox) Navigation.NavigateTo("");
+    }
+
+    private void OnInboxChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Inbox.Changed -= OnInboxChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

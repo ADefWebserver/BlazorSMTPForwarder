@@ -1,58 +1,59 @@
 @using BlazorSMTPForwarder.ServiceDefaults.Models
 
-<div class="row">
-    <div class="col-md-8">
-        @if (IsLoading)
+<div>
+    @if (IsLoading)
+    {
+        <div class="text-center p-4"><DxSpinner /></div>
+    }
+    else
+    {
+        @if (Saved)
         {
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
-            </div>
+            <DxAlert Severity="success">Settings saved successfully.</DxAlert>
         }
-        else
+        @if (Error != null)
         {
-            @if (Saved)
-            {
-                <DxAlert Severity="success">Settings saved successfully.</DxAlert>
-            }
-            @if (Error != null)
-            {
-                <DxAlert Severity="error">@Error</DxAlert>
-            }
+            <DxAlert Severity="error">@Error</DxAlert>
+        }
 
-            <div class="card shadow-sm mb-4">
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label">Server Domain</label>
-                            <DxTextBox Value="ServerName" ValueChanged="@((string? v) => ServerNameChanged.InvokeAsync(v))" />
-                        </div>
-                        <div class="col-12 col-md-6 d-flex align-items-end">
-                            <DxSwitch Value="DoNotSaveMessages" ValueChanged="@((bool v) => DoNotSaveMessagesChanged.InvokeAsync(v))" Label="Do Not Save Messages to Blob Storage" />
-                        </div>
+        <section class="card mb-3">
+            <div class="settings-card-head">
+                <h2>Server</h2>
+                <p>The domain your MX records should point to.</p>
+            </div>
+            <div class="card-body d-flex flex-column gap-3">
+                <div>
+                    <label class="form-label">Server domain</label>
+                    <DxTextBox Value="ServerName" ValueChanged="@((string? v) => ServerNameChanged.InvokeAsync(v))" />
+                </div>
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <span class="setting-title">
+                            <DxSwitch Value="DoNotSaveMessages" ValueChanged="@((bool v) => DoNotSaveMessagesChanged.InvokeAsync(v))" Label="Do not save messages to Blob Storage" />
+                        </span>
+                        <span class="setting-help">Messages are forwarded but not kept in the inbox.</span>
                     </div>
                 </div>
             </div>
+        </section>
 
-            <div class="card shadow-sm mb-4">
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label" for="appPassword">Website App Access Password</label>
-                            <DxPassword Value="AppPassword" ValueChanged="@((string? v) => AppPasswordChanged.InvokeAsync(v))" />
-                            <div class="form-text mb-3">
-                                Protects access to this UI. Blank means open access. (Stored in appsettings.json)
-                            </div>
-                        </div>
-                    </div>
-                </div>
+        <section class="card mb-3">
+            <div class="settings-card-head">
+                <h2>Access</h2>
+                <p>Protects access to this admin site.</p>
             </div>
+            <div class="card-body">
+                <label class="form-label" for="appPassword">App access password</label>
+                <DxPassword Value="AppPassword" ValueChanged="@((string? v) => AppPasswordChanged.InvokeAsync(v))" />
+                <div class="form-text mt-2">Leave blank for open access. Stored in appsettings.json.</div>
+            </div>
+        </section>
 
-            <div class="mb-3 d-flex gap-2">
-                <DxButton Variant="primary" Text="Save Settings" OnClick="@(async (MouseEventArgs e) => await SaveClicked.InvokeAsync())" />
-                <DxButton Variant="secondary" Text="Reset Server" OnClick="@(async (MouseEventArgs e) => await ResetClicked.InvokeAsync())" />
-            </div>
-        }
-    </div>
+        <div class="form-actions">
+            <DxButton Variant="secondary" Text="Restart SMTP service" OnClick="@(async (MouseEventArgs e) => await ResetClicked.InvokeAsync())" />
+            <DxButton Variant="primary" Text="Save settings" OnClick="@(async (MouseEventArgs e) => await SaveClicked.InvokeAsync())" />
+        </div>
+    }
 </div>
 
 @code {

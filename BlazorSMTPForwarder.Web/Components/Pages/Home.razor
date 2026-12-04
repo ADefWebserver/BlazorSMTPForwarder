@@ -1,6 +1,6 @@
 @page "/"
+@implements IDisposable
 @using BlazorSMTPForwarder.Web.Services
-@using BlazorSMTPForwarder.Web.GridRows
 @using Azure.Data.Tables
 @using BlazorSMTPForwarder.Web.Components.Dialogs
 @using System.Globalization
@@ -8,6 +8,7 @@
 @using MimeKit
 @using BlazorSMTPForwarder.ServiceDefaults.Models
 @inject BlobEmailService EmailService
+@inject InboxState Inbox
 @inject Microsoft.JSInterop.IJSRuntime JSRuntime
 @inject ToastService ToastService
 @inject TableServiceClient TableServiceClient
@@ -15,118 +16,190 @@
 
 <PageTitle>Inbox</PageTitle>
 
-<!-- Two-column mail layout -->
-<div class="d-flex" style="height:calc(100vh - 40px);">
-    <!-- Left column: compose + recipient + messages -->
-    <div style="width:25%; height:100%; display:flex; flex-direction:column; gap:10px; padding-right:10px;">
-        <div class="d-flex" style="gap:8px;">
-            <DxButton Variant="primary" Text="New message" OnClick="@(async (MouseEventArgs e) => NewMessageClick())" Style="flex:1;" />
-            <DxButton Variant="danger" Text="Delete" Enabled="@(_selectedMessageIds.Count > 0)"
-                      OnClick="@(async (MouseEventArgs e) => ConfirmDeleteSelection())" />
-        </div>
-
-        <!-- Recipient selector -->
-        <div style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0;">
-            <label style="margin-bottom:4px; font-weight:bold;">Mailbox</label>
-            <DxSelect TValue="string" Value="_selectedRecipient" Items="_recipientOptions"
-                      ValueChanged="@(async (string v) => { _selectedRecipient = v; await OnRecipientChanged(); })" />
-            <div class="d-flex align-items-center" style="gap:8px; padding:8px 0;">
-                <small class="text-muted">@_unreadCount unread</small>
-                <DxButton Variant="secondary" Text="Mark read" Enabled="@(_selectedMessageIds.Count > 0)"
-                          OnClick="@(async (MouseEventArgs e) => await SetSelectedReadAsync(true))" />
-                <DxButton Variant="secondary" Text="Mark unread" Enabled="@(_selectedMessageIds.Count > 0)"
-                          OnClick="@(async (MouseEventArgs e) => await SetSelectedReadAsync(false))" />
-            </div>
-
-            @if (_isLoadingMessages)
+<div class="page-header">
+    <div>
+        <h1>@MailboxTitle</h1>
+        <span class="page-subtitle">
+            @if (Inbox.SelectedMailbox == InboxState.AllMailboxes)
             {
-                <div style="text-align:center; padding:1rem;">
-                    <DxSpinner />
-                    <small>Loading messages...</small>
-                </div>
+                <text>All mailboxes</text>
             }
             else
             {
-                @if (_rows == null || _rows.Count == 0)
-                {
-                    <div class="text-muted p-3">No messages found.</div>
-                }
-                else
-                {
-                    <div class="dx-grid-resizable" data-grid-resize-key="mail-list">
-                    <DxDataGrid TRow="EmailRow"
-                                Items="_rows"
-                                Accessor="_emailAccessor"
-                                Selectable="true"
-                                Filterable="true"
-                                ShowFilterMenu="true"
-                                KeyboardNavigation="true"
-                                SelectionChanged="OnMessageSelected"
-                                RowHeight="34" ViewportHeight="500" />
-                    </div>
-                }
+                <a href="" @onclick="ShowAllMailboxes" @onclick:preventDefault>Show all mailboxes</a>
             }
-        </div>
+        </span>
     </div>
+    <label class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        <input type="search" placeholder="Search sender, subject or recipient" aria-label="Search messages"
+               @bind="_search" @bind:event="oninput" @bind:after="ApplyFilter" />
+    </label>
+    <DxButton Variant="primary" Text="New message" OnClick="@(async (MouseEventArgs e) => NewMessageClick())" />
+</div>
 
-    <!-- Right column: preview -->
-    <div style="width:75%; height:100%; min-width:0; display:flex; flex-direction:column;">
-        <!-- Actions row -->
-        <div class="d-flex align-items-center" style="gap:12px; padding:4px 0;">
-            @if (_currentEmail is not null)
-            {
-                <DxButton Variant="primary" Text="Reply" OnClick="@(async (MouseEventArgs e) => ReplyToCurrent())" />
-                <DxButton Variant="secondary" Text="Download .eml" OnClick="@(async (MouseEventArgs e) => DownloadCurrent())" />
-                <DxButton Variant="danger" Text="Delete" OnClick="@(async (MouseEventArgs e) => ConfirmDeleteCurrent())" />
-            }
-        </div>
-        <div style="flex:1 1 auto; min-height:0; overflow:auto; padding-right:4px;">
-            @if (_isLoadingContent)
-            {
-                <div class="p-3"><DxSpinner /></div>
-            }
-            else if (_currentEmail is null)
-            {
-                <div class="text-muted" style="text-align:center; margin-top:3rem; font-size:1.2rem;">Select a message to view its details.</div>
-            }
-            else
-            {
-                <div class="p-2" style="max-width:100%;">
-                    <p><strong>Subject:</strong> @DisplaySubject(_currentEmail.Metadata.Subject)</p>
-                    <p><strong>From:</strong> @_currentEmail.Metadata.From</p>
-                    <p><strong>Received:</strong> @_currentEmail.Metadata.Received.ToLocalTime()</p>
-                    <p><strong>Recipient User:</strong> @_currentEmail.Metadata.RecipientUser</p>
-                    <p><strong>Attachments:</strong> @(_currentEmail.Metadata.HasAttachments ? "Yes" : "No")</p>
-                    @if (_attachments.Count > 0)
+<div class="mail-shell">
+    <!-- Message list -->
+    <section class="mail-list-panel" aria-label="Messages">
+        <div class="mail-panel-head">
+            <div class="mail-toolbar">
+                <input type="checkbox" class="mail-check" aria-label="Select all shown messages"
+                       checked="@AllShownSelected" disabled="@(_shown.Count == 0)" @onchange="ToggleSelectAll" />
+                <span class="unread-count">
+                    @if (_selectedIds.Count > 0)
                     {
-                        <div class="mb-3">
-                            <strong>Files</strong>
-                            @foreach (var attachment in _attachments)
-                            {
-                                <div class="d-flex align-items-center" style="gap:8px;">
-                                    <span>@attachment.FileName (@FormatSize(attachment.Size))</span>
-                                    <DxButton Variant="secondary" Text="Download"
-                                              OnClick="@(async (MouseEventArgs e) => await DownloadAttachment(attachment))" />
-                                </div>
-                            }
-                        </div>
+                        <span>@_selectedIds.Count selected</span>
                     }
-                    <hr />
-                    @if (_isHtmlBody && !string.IsNullOrEmpty(_currentBody))
+                    else if (ShownUnread > 0)
                     {
-                        <iframe src="@GetDataUrl(_currentBody)" 
-                                style="width:100%; height:500px; border:1px solid #ccc; background:#fff;" 
-                                title="Email content">
-                        </iframe>
+                        <span class="app-badge accent">@ShownUnread unread</span>
                     }
                     else
                     {
-                        <pre style="white-space:pre-wrap; font-size:0.82rem; line-height:1.15rem;">@_currentBody</pre>
+                        <span>@_shown.Count message@(_shown.Count == 1 ? "" : "s")</span>
                     }
+                </span>
+                <button type="button" class="icon-btn" title="Mark read" aria-label="Mark selected as read"
+                        disabled="@(_selectedIds.Count == 0)" @onclick="() => SetSelectedReadAsync(true)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                </button>
+                <button type="button" class="icon-btn" title="Mark unread" aria-label="Mark selected as unread"
+                        disabled="@(_selectedIds.Count == 0)" @onclick="() => SetSelectedReadAsync(false)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg>
+                </button>
+                <button type="button" class="icon-btn danger" title="Delete" aria-label="Delete selected"
+                        disabled="@(_selectedIds.Count == 0)" @onclick="ConfirmDeleteSelection">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg>
+                </button>
+                <button type="button" class="icon-btn" title="Refresh" aria-label="Refresh messages"
+                        disabled="@_isLoadingMessages" @onclick="RefreshMessagesAsync">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="mail-list-body">
+            @if (_isLoadingMessages && !Inbox.IsLoaded)
+            {
+                <div class="mail-empty">
+                    <DxSpinner />
+                    <div>Loading messages…</div>
                 </div>
             }
+            else if (_shown.Count == 0)
+            {
+                <div class="mail-empty">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"></path><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>
+                    @(string.IsNullOrWhiteSpace(_search) ? "No messages in this mailbox." : "No messages match your search.")
+                </div>
+            }
+            else
+            {
+                <ul class="mail-items">
+                    @foreach (var m in _shown)
+                    {
+                        var isOpen = m.Id == _openId;
+                        var isChecked = _selectedIds.Contains(m.Id);
+                        <li @key="m.Id" class="mail-item @(isOpen ? "open" : "") @(isChecked ? "checked" : "") @(m.IsRead ? "" : "unread")">
+                            <input type="checkbox" class="mail-check" aria-label="Select message from @DisplayName(m.From)"
+                                   checked="@isChecked" @onchange="() => ToggleSelected(m.Id)" />
+                            <button type="button" class="mail-item-open" aria-current="@(isOpen ? "true" : null)"
+                                    @onclick="() => OpenMessageAsync(m.Id)">
+                                <span class="avatar sm" aria-hidden="true">@Initials(m.From)</span>
+                                <span class="mail-item-text">
+                                    <span class="mail-item-line">
+                                        <span class="mail-item-from">@DisplayName(m.From)</span>
+                                        <span class="mail-item-time">@ShortDate(m.Received)</span>
+                                    </span>
+                                    <span class="mail-item-subject">
+                                        @if (m.HasAttachments)
+                                        {
+                                            <svg class="clip" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Has attachments" role="img"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"></path></svg>
+                                        }
+                                        @DisplaySubject(m.Subject)
+                                    </span>
+                                    @if (Inbox.SelectedMailbox == InboxState.AllMailboxes)
+                                    {
+                                        <span class="mail-item-to">To @m.RecipientUser</span>
+                                    }
+                                </span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
         </div>
-    </div>
+    </section>
+
+    <!-- Reading pane -->
+    <section class="mail-reader" aria-label="Message">
+        @if (_isLoadingContent)
+        {
+            <div class="mail-empty" style="margin:auto;"><DxSpinner /></div>
+        }
+        else if (_currentEmail is null)
+        {
+            <div class="mail-empty" style="margin:auto;">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg>
+                Select a message to read it.
+            </div>
+        }
+        else
+        {
+            <div class="mail-reader-head">
+                <div class="mail-title">
+                    <h2>@DisplaySubject(_currentEmail.Metadata.Subject)</h2>
+                    <div class="mail-meta">
+                        To @_currentEmail.Metadata.RecipientUser · Received @_currentEmail.Metadata.Received.ToLocalTime().ToString("MMM d, yyyy, h:mm tt")
+                    </div>
+                </div>
+                <div class="mail-actions">
+                    <DxButton Variant="primary" Text="Reply" OnClick="@(async (MouseEventArgs e) => ReplyToCurrent())" />
+                    <DxButton Variant="secondary" Text="Download .eml" OnClick="@(async (MouseEventArgs e) => DownloadCurrent())" />
+                    <DxButton Variant="danger" Text="Delete" OnClick="@(async (MouseEventArgs e) => ConfirmDeleteCurrent())" />
+                </div>
+            </div>
+
+            <div class="mail-reader-scroll">
+                <div class="mail-sender">
+                    <div class="avatar" aria-hidden="true">@Initials(_currentEmail.Metadata.From)</div>
+                    <div style="min-width:0;">
+                        <div class="sender-name">@_currentEmail.Metadata.From</div>
+                        <div class="sender-sub">@(_attachments.Count > 0 ? $"{_attachments.Count} attachment(s)" : "No attachments")</div>
+                    </div>
+                </div>
+
+                @if (_attachments.Count > 0)
+                {
+                    <div class="attachment-list">
+                        @foreach (var attachment in _attachments)
+                        {
+                            <div class="attachment-chip">
+                                <div class="file-icon" aria-hidden="true">@FileExtension(attachment.FileName)</div>
+                                <div class="file-text">
+                                    <span class="file-name" title="@attachment.FileName">@attachment.FileName</span>
+                                    <span class="file-size">@FormatSize(attachment.Size)</span>
+                                </div>
+                                <DxButton Variant="secondary" Text="Download"
+                                          OnClick="@(async (MouseEventArgs e) => await DownloadAttachment(attachment))" />
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="mail-body">
+                    @if (_isHtmlBody && !string.IsNullOrEmpty(_currentBody))
+                    {
+                        <iframe src="@GetDataUrl(_currentBody)" title="Email content"></iframe>
+                    }
+                    else
+                    {
+                        <pre>@_currentBody</pre>
+                    }
+                </div>
+            </div>
+        }
+    </section>
 </div>
 
 <!-- Compose dialog -->
@@ -148,20 +221,13 @@
 </DxDialog>
 
 @code {
-    private List<string>? _recipientFolders;
-    private IReadOnlyList<ListOption<string>> _recipientOptions = Array.Empty<ListOption<string>>();
-    private string? _selectedRecipient;
-    private List<EmailListItem>? _messages;
     private EmailMessage? _currentEmail;
-    private string? _selectedMessageId;
-    private readonly HashSet<string> _selectedMessageIds = new(StringComparer.Ordinal);
-    private int _unreadCount;
+    private string? _openId;
+    private readonly HashSet<string> _selectedIds = new(StringComparer.Ordinal);
+    private List<EmailListItem> _shown = new();
+    private string? _search;
     private bool _isLoadingMessages;
     private bool _isLoadingContent;
-
-    // Grid
-    private readonly EmailRowGridAccessor _emailAccessor = new();
-    private IReadOnlyList<EmailRow> _rows = Array.Empty<EmailRow>();
 
     // SMTP settings from table
     private string? _settingsError;
@@ -184,6 +250,26 @@
 
     private string DisplaySubject(string? subject) => string.IsNullOrWhiteSpace(subject) ? "(no subject)" : subject!;
 
+    private static string Initials(string? from)
+    {
+        if (string.IsNullOrWhiteSpace(from)) return "?";
+        var name = from.Trim();
+        var lt = name.IndexOf('<');
+        if (lt > 0) name = name[..lt].Trim().Trim('"');
+        else if (name.Contains('@')) name = name.Split('@')[0];
+        var parts = name.Split(new[] { ' ', '.', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        return parts.Length == 1
+            ? parts[0][..1].ToUpperInvariant()
+            : (parts[0][..1] + parts[^1][..1]).ToUpperInvariant();
+    }
+
+    private static string FileExtension(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).TrimStart('.');
+        return string.IsNullOrEmpty(ext) ? "file" : ext.Length > 4 ? ext[..4] : ext;
+    }
+
     /// <summary>
     /// Converts HTML content to a data URL for use in iframe src attribute.
     /// This approach avoids issues with srcdoc encoding and sandbox restrictions.
@@ -198,11 +284,30 @@
         return $"data:text/html;base64,{base64}";
     }
 
+    private string MailboxTitle => Inbox.SelectedMailbox == InboxState.AllMailboxes
+        ? "Inbox"
+        : InboxState.LabelFor(Inbox.SelectedMailbox);
+
+    private int ShownUnread => _shown.Count(m => !m.IsRead);
+
+    private bool AllShownSelected => _shown.Count > 0 && _shown.All(m => _selectedIds.Contains(m.Id));
+
     protected override async Task OnInitializedAsync()
     {
+        Inbox.Changed += OnInboxChanged;
         await LoadSettingsAsync();
-        await RefreshFoldersAsync();
+        ApplyFilter();
+        await RefreshMessagesAsync();
     }
+
+    public void Dispose() => Inbox.Changed -= OnInboxChanged;
+
+    // The sidebar can switch mailboxes or refresh counts; re-filter on this page's render thread.
+    private void OnInboxChanged() => _ = InvokeAsync(() =>
+    {
+        ApplyFilter();
+        StateHasChanged();
+    });
 
     private async Task LoadSettingsAsync()
     {
@@ -210,8 +315,7 @@
         {
             var table = TableServiceClient.GetTableClient("SMTPSettings");
             await table.CreateIfNotExistsAsync();
-            var response = await table.GetEntityIfExistsAsync<TableEntity>("SmtpServer", "Current");
-            // Settings loaded successfully
+            await table.GetEntityIfExistsAsync<TableEntity>("SmtpServer", "Current");
         }
         catch (Exception ex)
         {
@@ -219,65 +323,94 @@
         }
     }
 
-    private async Task RefreshFoldersAsync()
-    {
-        var folders = (await EmailService.GetRecipientFoldersAsync()).ToList();
-        folders.Insert(0, "All");
-        _recipientFolders = folders;
-        _recipientOptions = folders.Select(f => new ListOption<string>(f, f, false)).ToList();
-        
-        // Select "All" if none selected
-        if (string.IsNullOrEmpty(_selectedRecipient))
-        {
-            _selectedRecipient = "All";
-        }
-
-        if (!string.IsNullOrEmpty(_selectedRecipient))
-        {
-            await RefreshMessagesAsync();
-        }
-    }
-
-    private async Task OnRecipientChanged()
-    {
-        _selectedMessageId = null;
-        _selectedMessageIds.Clear();
-        _currentEmail = null;
-        await RefreshMessagesAsync();
-    }
+    private void ShowAllMailboxes() => Inbox.SelectMailbox(InboxState.AllMailboxes);
 
     private async Task RefreshMessagesAsync()
     {
-        if (string.IsNullOrEmpty(_selectedRecipient)) return;
         _isLoadingMessages = true;
         StateHasChanged();
         try
         {
-            var folder = _selectedRecipient == "All" ? null : _selectedRecipient;
-            _messages = (await EmailService.ListEmailsAsync(folder)).ToList();
-            _rows = _messages.Select(m => m.ToRow()).ToList();
-            _unreadCount = _messages.Count(message => !message.IsRead);
+            await Inbox.RefreshAsync();
         }
         finally
         {
             _isLoadingMessages = false;
+            ApplyFilter();
             StateHasChanged();
         }
     }
 
-    private async Task OnMessageSelected(IReadOnlyList<EmailRow> sel)
+    /// <summary>Applies the selected mailbox and search text to the full message list.</summary>
+    private void ApplyFilter()
     {
-        if (sel.Count == 0) return;
-        _selectedMessageIds.Clear();
-        foreach (var row in sel)
-            _selectedMessageIds.Add(row.Id);
-        _selectedMessageId = sel[^1].Id;
+        IEnumerable<EmailListItem> items = Inbox.Messages;
+        if (Inbox.SelectedMailbox != InboxState.AllMailboxes)
+            items = items.Where(m => string.Equals(InboxState.FolderOf(m.BlobName), Inbox.SelectedMailbox, StringComparison.OrdinalIgnoreCase));
+
+        var terms = (_search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (terms.Length > 0)
+            items = items.Where(m => terms.All(t =>
+                m.From.Contains(t, StringComparison.OrdinalIgnoreCase) ||
+                m.Subject.Contains(t, StringComparison.OrdinalIgnoreCase) ||
+                m.RecipientUser.Contains(t, StringComparison.OrdinalIgnoreCase)));
+
+        _shown = items.ToList();
+
+        // Drop checkmarks on messages that are no longer listed.
+        var listed = _shown.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+        _selectedIds.RemoveWhere(id => !listed.Contains(id));
+    }
+
+    private void ToggleSelected(string id)
+    {
+        if (!_selectedIds.Remove(id)) _selectedIds.Add(id);
+    }
+
+    private void ToggleSelectAll()
+    {
+        if (AllShownSelected) _selectedIds.Clear();
+        else foreach (var m in _shown) _selectedIds.Add(m.Id);
+    }
+
+    private async Task OpenMessageAsync(string id)
+    {
+        _openId = id;
         await LoadSelectedEmailAsync();
+
+        // Opening a message marks it read, as mail apps do.
+        var item = Inbox.Messages.FirstOrDefault(m => m.Id == id);
+        if (_currentEmail is not null && item is { IsRead: false })
+        {
+            await EmailService.SetReadAsync(new[] { id }, true);
+            await Inbox.RefreshAsync();
+        }
+    }
+
+    private static string DisplayName(string? from)
+    {
+        if (string.IsNullOrWhiteSpace(from)) return "(unknown sender)";
+        var lt = from.IndexOf('<');
+        if (lt > 0)
+        {
+            var name = from[..lt].Trim().Trim('"');
+            if (name.Length > 0) return name;
+        }
+        return from.Trim().Trim('<', '>');
+    }
+
+    private static string ShortDate(DateTimeOffset received)
+    {
+        var local = received.ToLocalTime();
+        var today = DateTimeOffset.Now.Date;
+        if (local.Date == today) return local.ToString("h:mm tt");
+        if (local.Date == today.AddDays(-1)) return "Yesterday";
+        return local.Year == today.Year ? local.ToString("MMM d") : local.ToString("MMM d, yyyy");
     }
 
     private async Task LoadSelectedEmailAsync()
     {
-        if (string.IsNullOrEmpty(_selectedMessageId)) return;
+        if (string.IsNullOrEmpty(_openId)) return;
         _isLoadingContent = true;
         _currentEmail = null;
         _currentBody = null;
@@ -286,12 +419,10 @@
 
         try
         {
-            var msg = await EmailService.GetEmailAsync(_selectedMessageId);
+            var msg = await EmailService.GetEmailAsync(_openId);
             if (msg != null)
             {
                 _currentEmail = msg;
-                
-                // Parse body using MimeKit
                 var (body, isHtml) = ExtractBodyWithMimeKit(msg.RawEml);
                 _currentBody = body;
                 _isHtmlBody = isHtml;
@@ -475,7 +606,7 @@
 
     private void NewMessageClick()
     {
-        var defaultFrom = _selectedRecipient;
+        var defaultFrom = Inbox.SelectedMailbox;
         if (defaultFrom == "All") defaultFrom = "";
         else if (defaultFrom != null && defaultFrom.Contains('/'))
         {
@@ -535,9 +666,9 @@
         var (fromAddress, fromDisplay) = ParseEmailAddressWithMimeKit(_currentEmail.RawEml, "From", _currentEmail.Metadata.From);
         
         var fallbackTo = _currentEmail.Metadata.RecipientUser;
-        if ((string.IsNullOrEmpty(fallbackTo) || !fallbackTo.Contains('@')) && _selectedRecipient != "All" && _selectedRecipient != null && _selectedRecipient.Contains('/'))
+        if ((string.IsNullOrEmpty(fallbackTo) || !fallbackTo.Contains('@')) && Inbox.SelectedMailbox != InboxState.AllMailboxes && Inbox.SelectedMailbox.Contains('/'))
         {
-             var parts = _selectedRecipient.Split('/');
+             var parts = Inbox.SelectedMailbox.Split('/');
              if (parts.Length == 2) fallbackTo = $"{parts[1]}@{parts[0]}";
         }
         if (string.IsNullOrEmpty(fallbackTo)) fallbackTo = "unknown@example.com";
@@ -563,7 +694,7 @@
     private async Task OnComposeClose()
     {
         _composeOpen = false;
-        await RefreshFoldersAsync();
+        await RefreshMessagesAsync();
     }
 
     private void DownloadCurrent()
@@ -579,17 +710,17 @@
     private void ConfirmDeleteSelection()
     {
         _deleteTargets.Clear();
-        if (_messages is not null)
-            _deleteTargets.AddRange(_messages.Where(message => _selectedMessageIds.Contains(message.Id)));
-        _deleteConfirmOpen = true;
+        _deleteTargets.AddRange(Inbox.Messages.Where(message => _selectedIds.Contains(message.Id)));
+        if (_deleteTargets.Count > 0) _deleteConfirmOpen = true;
     }
 
     private void ConfirmDeleteCurrent()
     {
         if (_currentEmail is null) return;
-        _selectedMessageIds.Clear();
-        _selectedMessageIds.Add(_currentEmail.Metadata.Id);
-        ConfirmDeleteSelection();
+        _deleteTargets.Clear();
+        var item = Inbox.Messages.FirstOrDefault(m => m.Id == _currentEmail.Metadata.Id);
+        if (item is not null) _deleteTargets.Add(item);
+        if (_deleteTargets.Count > 0) _deleteConfirmOpen = true;
     }
 
     private async Task DownloadAttachment(AttachmentDownload attachment)
@@ -612,21 +743,21 @@
             if (_currentEmail is not null && result.Deleted.Contains(_currentEmail.Metadata.Id, StringComparer.Ordinal))
             {
                 _currentEmail = null;
-                _selectedMessageId = null;
+                _openId = null;
             }
             ToastService.Show($"Deleted {result.Deleted.Count} message(s).", "success");
         }
         if (result.Failed.Count > 0)
             ToastService.Show($"Could not delete {result.Failed.Count} message(s).", "error");
-        _selectedMessageIds.Clear();
+        foreach (var id in result.Deleted) _selectedIds.Remove(id);
         _deleteTargets.Clear();
         await RefreshMessagesAsync();
     }
 
     private async Task SetSelectedReadAsync(bool isRead)
     {
-        if (_selectedMessageIds.Count == 0) return;
-        var updated = await EmailService.SetReadAsync(_selectedMessageIds.ToList(), isRead);
+        if (_selectedIds.Count == 0) return;
+        var updated = await EmailService.SetReadAsync(_selectedIds.ToList(), isRead);
         if (updated.Count > 0)
         {
             ToastService.Show(isRead ? $"Marked {updated.Count} message(s) as read." : $"Marked {updated.Count} message(s) as unread.", "success");
