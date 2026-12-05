@@ -1,112 +1,106 @@
-# BlazorSMTPForwarder
-### Forward unlimited domains through SendGrid
-## Blog Post: 
-[Deploy Your Own Unlimited Forwarding To SendGrid SMTP Server](https://blazorhelpwebsite.com/ViewBlogPost/20082)
-### Also see: [https://github.com/ADefWebserver/BlazorSMTPServer](https://github.com/ADefWebserver/BlazorSMTPServer)
+# SMTP Forwarder
 
-<img width="562" height="515" alt="image" src="https://github.com/user-attachments/assets/89bfb145-b21c-4e3f-b575-d8573b9d54dc" />
+**Receive mail for unlimited domains on your own server and forward it through SendGrid.**
+
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![Blazor](https://img.shields.io/badge/Blazor-Server-512BD4) ![Azure Storage](https://img.shields.io/badge/Azure-Table%20%26%20Blob%20Storage-0078D4) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+Point your domains' MX records at your server. SMTP Forwarder accepts their mail, screens it with SPF, DKIM, DMARC and Spamhaus, and forwards each message to the address you choose through the SendGrid API. A Blazor admin site lets you manage domains and forwarding rules, read the mail it received, and watch the logs.
+
+![Inbox](docs/images/inbox.png)
+
+📝 **Blog post:** [Deploy Your Own Unlimited Forwarding To SendGrid SMTP Server](https://blazorhelpwebsite.com/ViewBlogPost/20082)
+🔗 **Also see:** [BlazorSMTPServer](https://github.com/ADefWebserver/BlazorSMTPServer)
 
 ## Features
 
-*   **Unlimited Domain Forwarding**  
-    Configure and manage email forwarding for an unlimited number of domains from a single instance.
+**Forwarding**
+- **Unlimited domains** from a single server.
+- **Forwarding rules** that send a specific address (`sales@example.com`) to any destination.
+- **Catch-all forwarding** for every other address on a domain.
+- **SendGrid delivery**, so you don't have to run an outbound mail relay.
 
-*   **SendGrid Integration**  
-    Leverages the SendGrid API for reliable, high-deliverability email forwarding without managing complex SMTP relay infrastructure.
+**Protection**
+- **SPF, DKIM and DMARC** checks on every incoming message.
+- **Spamhaus** blocklist (RBL) lookups.
+- Rejected messages are recorded in a searchable spam log.
 
-*   **Advanced Routing Rules**  
-    *   **Direct Forwarding:** Map specific incoming email addresses to destination addresses.
-    *   **Catch-All Support:** Configure catch-all forwarding to handle any email sent to a domain that doesn't match a specific rule.
+**Admin site**
+- **Inbox** with search, unread counts, a reading pane, attachments, reply and `.eml` download.
+- **Mailbox list** in the sidebar, with an unread count for each address.
+- **Service status**: the sidebar shows whether the SMTP service is running, based on a heartbeat it writes every 30 seconds.
+- **Status panel** on Settings that shows which protections are on and whether each domain's MX record points at your server.
+- **Server and spam logs** you can filter and export to CSV.
+- Works on phones and tablets, and is protected by an app password.
 
-*   **Web-Based Administration**  
-    *   **Dashboard:** A modern Blazor-based web interface to manage all settings and domains.
-    *   **Inbox Viewer:** View received and archived emails directly in the browser.
-    *   **Log Viewer:** Built-in interface to view server logs for monitoring and troubleshooting.
+**Storage**
+- **Azure Table Storage** holds settings and logs.
+- **Azure Blob Storage** keeps each received message as an `.eml` file (optional).
 
-*   **Robust Anti-Spam Protection**  
-    *   Integrated **SPF**, **DKIM**, and **DMARC** verification.
-    *   **Spamhaus RBL** (Real-time Blackhole List) integration to block known spam sources.
+## Screenshots
 
-*   **Azure Cloud Native**  
-    *   **Azure Table Storage:** Uses Table Storage for scalable, low-cost configuration and logging.
-    *   **Azure Blob Storage:** Archives all received emails as `.eml` files in Blob Storage for backup and auditing.
+| Settings and status | Domains and forwarding rules |
+| :---: | :---: |
+| ![Settings](docs/images/settings.png) | ![Domains](docs/images/domains.png) |
+| **Server logs** | **On a phone** |
+| ![Logs](docs/images/logs.png) | <img src="docs/images/mobile.png" alt="Inbox on a phone" width="260"> |
 
-*   **Secure Access**  
-    The web administration interface is protected by a configurable application password to prevent unauthorized access.
+## Projects
 
-<img width="777" height="593" alt="image" src="https://github.com/user-attachments/assets/1f38dc5d-14f1-4008-ae25-b1b978446048" />
+| Project | What it does |
+| --- | --- |
+| `BlazorSMTPForwarderSrv` | The SMTP service. It listens on port 25, runs the anti-spam checks, saves messages and forwards them through SendGrid. |
+| `BlazorSMTPForwarder.Web` | The Blazor Server admin site. |
+| `BlazorSMTPForwarder.AppHost` | The Aspire host that runs both projects locally with the Azurite storage emulator. |
+| `BlazorSMTPForwarder.ServiceDefaults` | Shared models and Aspire service defaults. |
 
-<img width="708" height="382" alt="image" src="https://github.com/user-attachments/assets/446ed393-7721-4ca9-9559-7a506c8e982c" />
+## Run it locally
 
-<img width="727" height="554" alt="image" src="https://github.com/user-attachments/assets/80a56865-c9d2-4785-8c1e-c1851d712397" />
+You need the .NET 10 SDK, the [Aspire CLI](https://learn.microsoft.com/dotnet/aspire/) and Docker (for Azurite).
 
-<img width="736" height="416" alt="image" src="https://github.com/user-attachments/assets/b0c39bd3-b404-4954-9164-bcbd06054fb1" />
+```bash
+aspire run
+```
 
-<img width="738" height="376" alt="image" src="https://github.com/user-attachments/assets/61db26c4-850a-4732-84da-54afc43fe7e0" />
+Open the admin site from the Aspire dashboard, then sign in with the `AppPassword` from `BlazorSMTPForwarder.Web/appsettings.json`. Under **Settings › Domains**, add the domains you want to receive mail for. The local SMTP service listens on port 25.
 
-<img width="742" height="394" alt="image" src="https://github.com/user-attachments/assets/829b7304-1f00-4d49-a968-005e789e62d1" />
-
+## How it works
 
 ```mermaid
 sequenceDiagram
-    participant Program
-    participant HostedService as SmtpServerHostedService
-    participant Zetian as Zetian.Server (SmtpServer)
+    participant Client as Sending mail server
+    participant Zetian as SMTP service (Zetian)
     participant Handler as ZetianMessageHandler
     participant Table as Azure Table Storage
     participant Blob as Azure Blob Storage
     participant SendGrid as SendGrid API
-    participant Client as External SMTP Client
 
-    Note over Program, HostedService: Application Startup
-    Program->>HostedService: StartAsync()
-    
-    Note over HostedService, Table: Load Configuration
-    HostedService->>Table: LoadSettingsAsync()
-    Table-->>HostedService: SMTPSettings (spam, domains, SendGrid key)
-    
-    Note over HostedService, Zetian: Configure SMTP Server
-    HostedService->>Zetian: SmtpServerBuilder().ServerName().Port().Build()
-    HostedService->>Zetian: AddAntiSpam(SPF, DKIM, DMARC, RBL)
-    HostedService->>Zetian: MessageReceived += Handler.HandleMessageAsync
-    HostedService->>Zetian: StartAsync()
-    activate Zetian
+    Note over Zetian, Table: Startup
+    Zetian->>Table: Load settings (domains, rules, spam checks, SendGrid key)
+    Zetian->>Table: Write heartbeat every 30 seconds
 
-    Note over Client, Zetian: Email Transmission
-    Client->>Zetian: Connect & Send Email
-    
-    Note right of Zetian: Anti-Spam Pipeline<br/>(SPF, DKIM, DMARC, RBL checks)
-    
-    Zetian->>Handler: MessageReceived event
-    activate Handler
-
-    Note over Handler, Blob: Message Processing
-    Handler->>Handler: Check if Recipients are Local/Configured
-    
-    alt Has Configured Recipients
-        opt Save to Blob Enabled
-            Handler->>Blob: CreateIfNotExistsAsync(email-messages)
+    Client->>Zetian: Connect and send email
+    Note right of Zetian: Anti-spam: SPF, DKIM, DMARC, Spamhaus
+    alt Fails the checks
+        Zetian->>Table: Record in the spam log
+        Zetian-->>Client: 550 Rejected as spam
+    else Passes
+        Zetian->>Handler: MessageReceived
+        Handler->>Table: Reload settings
+        opt Saving messages is on
             Handler->>Blob: Upload .eml file
-            Handler-->>Handler: Log "Message saved to blob"
         end
-        
-        loop For Each Recipient
-            Handler->>Handler: Check Forwarding Rules
-            alt Rule Exists
-                Handler->>SendGrid: SendEmailAsync (Forward Message)
-                SendGrid-->>Handler: 202 Accepted / Error
-                Handler-->>Handler: Log Result
+        loop Each recipient on a configured domain
+            alt A forwarding rule matches
+                Handler->>SendGrid: Forward to the rule's destination
+            else Catch-all is set to Forward
+                Handler->>SendGrid: Forward to the catch-all address
             end
+            Handler->>Table: Log the result
         end
+        Zetian-->>Client: 250 OK
     end
-
-    Handler-->>Zetian: Complete
-    deactivate Handler
-
-    Zetian-->>Client: SMTP Response (250 OK / Error)
-    
-    Note over Program, HostedService: Application Shutdown
-    Program->>HostedService: StopAsync()
-    HostedService->>Zetian: StopAsync()
-    deactivate Zetian
 ```
+
+## License
+
+[MIT](LICENSE.txt)
