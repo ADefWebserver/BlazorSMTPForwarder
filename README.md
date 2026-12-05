@@ -8,7 +8,7 @@ Point your domains' MX records at your server. SMTP Forwarder accepts their mail
 
 ![Inbox](docs/images/inbox.png)
 
-📝 **Blog post:** [Deploy Your Own Unlimited Forwarding To SendGrid SMTP Server](https://blazorhelpwebsite.com/ViewBlogPost/20082)
+📝 **Blog post:** [Deploy Your Own Unlimited Forwarding To SendGrid SMTP Server](https://blazorhelpwebsite.com/ViewBlogPost/20082)<br>
 🔗 **Also see:** [BlazorSMTPServer](https://github.com/ADefWebserver/BlazorSMTPServer)
 
 ## Features
